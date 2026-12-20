@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Evenly</title>
+<meta name="description" content="Dijeli troškove s drugarima: ko je platio, ko kome duguje i koliko.">
+<meta name="theme-color" content="#0B7A75">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Evenly">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout concept: one-column phone app. Sticky title bar, card lists, bottom tab bar, bottom-sheet forms. */
+:root{
+  --bg:#F3F5EF; --surface:#FFFFFF; --surface2:#E9EDE4; --ink:#14221E; --muted:#5B6862; --line:#D9DFD3;
+  --accent:#0B7A75; --accent-ink:#FFFFFF; --accent-soft:#D5ECE8;
+  --pos:#17744A; --pos-bg:#DCF0E3; --neg:#B23F0C; --neg-bg:#F7E3D6;
+  --av-l:84%; --av-fg-l:24%;
+  --shadow:0 1px 2px rgba(20,34,30,.06),0 8px 22px rgba(20,34,30,.07);
+  --f-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1614; --surface:#16211E; --surface2:#1F2D29; --ink:#E8F0EA; --muted:#93A49C; --line:#2A3B36;
+  --accent:#44C4B8; --accent-ink:#03201D; --accent-soft:#163A36;
+  --pos:#62D393; --pos-bg:#173727; --neg:#F29C73; --neg-bg:#3B2519;
+  --av-l:30%; --av-fg-l:84%; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1614; --surface:#16211E; --surface2:#1F2D29; --ink:#E8F0EA; --muted:#93A49C; --line:#2A3B36;
+  --accent:#44C4B8; --accent-ink:#03201D; --accent-soft:#163A36;
+  --pos:#62D393; --pos-bg:#173727; --neg:#F29C73; --neg-bg:#3B2519;
+  --av-l:30%; --av-fg-l:84%; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.35); color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{
+  color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.4; min-height:100%;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0; -webkit-tap-highlight-color:transparent;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+body.lock{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--f-display);margin:0;font-weight:700;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+
+#app{max-width:560px;margin:0 auto;padding-bottom:150px}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 0}
+.bar h1{font-size:26px;letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar.sub h1{font-size:21px}
+.ib{width:42px;height:42px;border-radius:12px;border:0;background:transparent;display:grid;place-items:center;flex:none}
+.ib:active{background:var(--surface2)}
+.ib svg{width:22px;height:22px}
+
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--surface2);color:var(--ink);min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--neg-bg);color:var(--neg)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+.btn svg{width:18px;height:18px}
+.row-actions{display:flex;gap:10px;flex-wrap:wrap}
+.row-actions .btn{flex:1 1 140px}
+
+.card{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.pad{padding:16px}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:13px 16px;border:0;background:transparent;width:100%;text-align:left;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+button.item:active{background:var(--surface2)}
+.item .main{flex:1;min-width:0}
+.item .t{font-weight:500;overflow-wrap:anywhere}
+.item .s{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.item .end{text-align:right;flex:none;max-width:44%}
+.item .end .a{font-weight:700;font-size:15px}
+.item .end .l{font-size:12.5px;color:var(--muted)}
+.item .end .ln+.ln{margin-top:4px}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .mut{color:var(--muted)}
+.section{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.section>h2{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-family:var(--f-body);font-weight:700}
+.empty{padding:26px 18px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--f-display);font-size:18px;margin-bottom:4px}
+.empty .btn{margin-top:14px}
+
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.sum>div{background:var(--surface);padding:14px 16px;min-width:0}
+.sum .k{font-size:13px;color:var(--muted)}
+.sum .v{font-family:var(--f-display);font-size:24px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.hero{padding:18px 16px}
+.hero .k{color:var(--muted);font-size:14px}
+.hero .v{font-family:var(--f-display);font-size:32px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.hero .v+.k{margin-top:10px}
+
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;
+  background:hsl(var(--h) 42% var(--av-l));color:hsl(var(--h) 45% var(--av-fg-l))}
+.av.sq{border-radius:12px}
+.av.sm{width:30px;height:30px;font-size:12px}
+.avs{display:flex}
+.avs .av{margin-left:-8px;box-shadow:0 0 0 2px var(--surface)}
+.avs .av:first-child{margin-left:0}
+
+.dt{width:42px;flex:none;text-align:center;line-height:1.1;color:var(--muted)}
+.dt b{display:block;font-family:var(--f-display);font-size:19px;color:var(--ink)}
+.dt span{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.pay .t{color:var(--muted)}
+
+.banner{background:var(--accent-soft);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:12px;align-items:center;font-size:14px}
+.banner p{margin:0;flex:1}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(10px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+.tabs nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:12px;color:var(--muted);font-size:12px;font-weight:500}
+.tab svg{width:23px;height:23px}
+.tab[aria-current="page"]{color:var(--accent);font-weight:700}
+.fab{position:fixed;z-index:24;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(82px + env(safe-area-inset-bottom,0px));
+  border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);font-weight:700;padding:14px 18px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+.fab svg{width:20px;height:20px}
+
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(8,18,16,.5);display:flex;align-items:flex-end;justify-content:center}
+.panel{width:100%;max-width:560px;max-height:94%;background:var(--surface);border-radius:22px 22px 0 0;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:no-preference){.panel{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+.panel header{display:flex;align-items:center;gap:8px;padding:10px 10px 6px 18px}
+.panel header h2{flex:1;font-size:20px}
+.panel .body{overflow:auto;padding:6px 18px 18px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.panel footer{padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:10px}
+.panel footer .btn{flex:1}
+
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld>label,.lbl{font-size:13px;font-weight:700;color:var(--muted)}
+.in,select.in,textarea.in{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:10px 12px;min-width:0}
+.in:focus{border-color:var(--accent);outline:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.amtrow{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.big{font-family:var(--f-display);font-size:30px;font-weight:700;letter-spacing:-.01em}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface2);padding:4px;border-radius:12px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 2px;font-size:13px;font-weight:700;color:var(--muted);min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.srow:first-child{border-top:0}
+.srow .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.srow .amt{min-width:64px;text-align:right;color:var(--muted);font-size:14px}
+.srow .in{width:92px;min-height:40px;text-align:right;padding:6px 10px}
+.chk{width:26px;height:26px;accent-color:var(--accent);flex:none}
+.note{font-size:14px;color:var(--muted)}
+.note.bad{color:var(--neg);font-weight:700}
+.err{background:var(--neg-bg);color:var(--neg);padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;font-weight:500;min-height:38px}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:700}
+.addrow{display:flex;gap:8px}
+textarea.in{min-height:90px;resize:vertical}
+.hint{font-size:13.5px;color:var(--muted);margin:0}
+.sync{display:inline-flex;gap:8px;align-items:center;font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--pos)}
+.center{min-height:70vh;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:420px;margin:0 auto}
+.center h1{font-size:30px}
+.toast{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);box-shadow:0 8px 22px rgba(0,0,0,.3)}
+@media (max-width:380px){.two{grid-template-columns:1fr}.sum .v{font-size:20px}}
+.seg.two{grid-template-columns:1fr 1fr}
+a.btn{text-decoration:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet-root"></div>
+<script>
+// <logic>
+const CURS=['BAM','EUR','USD','GBP','CHF','HRK','RSD','CAD','AUD','NZD','JPY','CNY','KRW','INR','SEK','NOK','DKK','PLN','CZK','HUF','RON','TRY','BRL','MXN','ZAR','AED'].filter(c=>c!=='HRK');
+function digitsOf(cur){try{return new Intl.NumberFormat('en',{style:'currency',currency:cur}).resolvedOptions().maximumFractionDigits}catch(e){return 2}}
+function fmt(c,cur){const d=digitsOf(cur);try{return new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).format(c/Math.pow(10,d))}catch(e){return (c/Math.pow(10,d)).toFixed(d)+' '+cur}}
+function parseAmt(s,cur){if(s==null)return NaN;const t=String(s).replace(/\s/g,'').replace(',','.');if(!/^\d*\.?\d*$/.test(t)||t===''||t==='.')return NaN;return Math.round(parseFloat(t)*Math.pow(10,digitsOf(cur)))}
+function toInput(c,cur){const d=digitsOf(cur);return (c/Math.pow(10,d)).toFixed(d)}
+function allocate(total,ids,w){
+  const sum=ids.reduce((a,i)=>a+w[i],0);if(!(sum>0))return null;
+  const out={};let used=0;const fr=[];
+  ids.forEach(i=>{const raw=total*w[i]/sum;const fl=Math.floor(raw+1e-9);out[i]=fl;used+=fl;fr.push([i,raw-fl])});
+  let rem=total-used;fr.sort((a,b)=>b[1]-a[1]);
+  for(let k=0;rem>0&&k<fr.length;k++,rem--)out[fr[k][0]]++;
+  return out;
+}
+// vals: {pid:{on:boolean,val:string}}
+function buildSplits(mode,total,members,vals,cur){
+  if(!(total>0))return{ok:false,msg:'Prvo upiši iznos.'};
+  if(mode==='equal'){
+    const ids=members.filter(m=>vals[m]&&vals[m].on);
+    if(!ids.length)return{ok:false,msg:'Izaberi bar jednu osobu.'};
+    const w={};ids.forEach(i=>w[i]=1);return{ok:true,splits:allocate(total,ids,w)};
+  }
+  if(mode==='shares'){
+    const w={};const ids=[];
+    members.forEach(m=>{const v=parseFloat(String((vals[m]||{}).val).replace(',','.'));if(v>0){w[m]=v;ids.push(m)}});
+    if(!ids.length)return{ok:false,msg:'Daj bar jednoj osobi udio.'};
+    return{ok:true,splits:allocate(total,ids,w)};
+  }
+  if(mode==='percent'){
+    const w={};const ids=[];let sum=0;
+    members.forEach(m=>{const v=parseFloat(String((vals[m]||{}).val).replace(',','.'));if(v>0){w[m]=v;ids.push(m);sum+=v}});
+    if(!ids.length)return{ok:false,msg:'Upiši procente.'};
+    if(Math.abs(sum-100)>0.005)return{ok:false,msg:'Procenti daju '+(Math.round(sum*100)/100)+'%, a treba 100%.',partial:allocate(total,ids,w)};
+    return{ok:true,splits:allocate(total,ids,w)};
+  }
+  const splits={};let sum=0;
+  members.forEach(m=>{const v=parseAmt((vals[m]||{}).val,cur);if(v>0){splits[m]=v;sum+=v}});
+  if(!Object.keys(splits).length)return{ok:false,msg:'Upiši iznose po osobi.'};
+  if(sum!==total)return{ok:false,msg:(sum<total?'Ostalo da se rasporedi: ':'Previše za: ')+fmt(Math.abs(total-sum),cur),diff:total-sum};
+  return{ok:true,splits};
+}
+function cOf(e,g){return e.cur||g.cur}
+// net per currency: {cur:{pid:cents}}
+function groupNet(g){
+  const out={};
+  g.expenses.forEach(e=>{
+    const c=cOf(e,g);const net=out[c]||(out[c]={});
+    const add=(id,v)=>{net[id]=(net[id]||0)+v};
+    if(e.type==='payment'){add(e.from,e.amount);add(e.to,-e.amount)}
+    else{add(e.paidBy,e.amount);for(const p in e.splits)add(p,-e.splits[p])}
+  });
+  return out;
+}
+// one person's non-zero nets: {cur:cents}
+function netOf(g,pid){const o={},n=groupNet(g);for(const c in n)if(n[c][pid])o[c]=n[c][pid];return o}
+function simplify(net){
+  const cr=[],db=[];
+  for(const id in net){if(net[id]>0)cr.push([id,net[id]]);else if(net[id]<0)db.push([id,-net[id]])}
+  cr.sort((a,b)=>b[1]-a[1]);db.sort((a,b)=>b[1]-a[1]);
+  const out=[];let i=0,j=0;
+  while(i<cr.length&&j<db.length){
+    const x=Math.min(cr[i][1],db[j][1]);
+    out.push({from:db[j][0],to:cr[i][0],amount:x});
+    cr[i][1]-=x;db[j][1]-=x;if(!cr[i][1])i++;if(!db[j][1])j++;
+  }
+  return out;
+}
+function simplifyAll(g){const n=groupNet(g),out=[];Object.keys(n).forEach(c=>simplify(n[c]).forEach(s=>out.push({...s,cur:c})));return out}
+// what b owes a inside group g, per currency (negative: a owes b)
+function pairInGroup(g,a,b){
+  const o={};const add=(c,v)=>{if(v)o[c]=(o[c]||0)+v};
+  g.expenses.forEach(e=>{
+    const c=cOf(e,g);
+    if(e.type==='payment'){if(e.from===a&&e.to===b)add(c,e.amount);if(e.from===b&&e.to===a)add(c,-e.amount)}
+    else{if(e.paidBy===a&&b!==a)add(c,e.splits[b]||0);else if(e.paidBy===b&&a!==b)add(c,-(e.splits[a]||0))}
+  });
+  for(const c in o)if(!o[c])delete o[c];
+  return o;
+}
+// </logic>
+
+/* ---------- tiny DOM helper ---------- */
+function h(tag,props,...kids){
+  const el=document.createElement(tag);
+  if(props)for(const k in props){
+    const v=props[k];if(v==null||v===false)continue;
+    if(k==='class')el.className=v;
+    else if(k==='style')el.style.cssText=v;
+    else if(k.slice(0,2)==='on')el.addEventListener(k.slice(2),v);
+    else if(k==='for')el.htmlFor=v;
+    else if(k.slice(0,5)==='data-'||k.slice(0,5)==='aria-'||k==='role')el.setAttribute(k,v===true?'true':v);
+    else if(k in el){try{el[k]=v}catch(e){el.setAttribute(k,v)}}
+    else el.setAttribute(k,v);
+  }
+  kids.flat(9).forEach(kid=>{if(kid==null||kid===false)return;el.append(kid.nodeType?kid:document.createTextNode(String(kid)))});
+  return el;
+}
+const ICONS={
+  back:'<path d="M15 5l-7 7 7 7" />',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  groups:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.2c2.3.2 3.7 1.7 4 4.3"/>',
+  friends:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.8 3.4-6 7-6s6.3 2.2 7 6"/>',
+  activity:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  me:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 012.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+};
+function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n];return s}
+const $=(s,el)=>(el||document).querySelector(s);
+
+/* ---------- state ---------- */
+const LSTOK='evenly:token',LSCUR='evenly:cur';
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
+let S=null;            // {me,myName,cur,people:{id:{name,joined}},groups:[{id,name,cur,members,direct,invite,created,expenses:[]}]}
+let mode='boot';       // boot | auth | join | app
+let token=null,pending=0,lastJson='',online=true,bootErr='',invitePending=null,inviteErr='',deferredInstall=null;
+function uid(){return Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4)}
+function guessCur(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+  if(tz==='Europe/Sarajevo')return'BAM';if(tz==='Europe/London')return'GBP';if(tz==='Europe/Zurich')return'CHF';
+  if(tz.indexOf('Europe/')===0)return'EUR';return'USD'}
+function prefCur(){const c=lsGet(LSCUR);return c&&CURS.includes(c)?c:guessCur()}
+function setPrefCur(c){lsSet(LSCUR,c)}
+function pad2(n){return String(n).padStart(2,'0')}
+function isoDay(offset){const d=new Date();d.setDate(d.getDate()-(offset||0));return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+const clean=o=>JSON.parse(JSON.stringify(o));
+let toastT=null;
+function toast(msg){const old=$('.toast');if(old)old.remove();const t=h('div',{class:'toast',role:'status'},msg);document.body.append(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),6000)}
+
+/* ---------- server ---------- */
+async function api(method,path,body){
+  let r;
+  try{r=await fetch(path,{method,headers:Object.assign({'content-type':'application/json'},token?{authorization:'Bearer '+token}:{}),body:body?JSON.stringify(body):undefined})}
+  catch(e){online=false;paintSync();const er=new Error('Nema veze s internetom.');er.net=true;throw er}
+  online=true;
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const er=new Error(j.error||'Greška ('+r.status+')');er.status=r.status;throw er}
+  return j;
+}
+let chain=Promise.resolve();
+function send(method,path,body){
+  pending++;
+  chain=chain.then(()=>api(method,path,body)).catch(e=>{
+    if(e.status===401){signedOut();return}
+    toast('Nije sačuvano: '+e.message);
+  }).then(()=>{pending--;if(!pending){lastJson='';refresh()}});
+}
+const store={
+  person(id){const p=S.people[id];send('PUT','/api/people/'+id,{name:p.name})},
+  group(g){send('PUT','/api/groups/'+g.id,{name:g.name||'',cur:g.cur,direct:!!g.direct,members:g.members,created:g.created})},
+  exp(gid,e){send('PUT','/api/groups/'+gid+'/expenses/'+e.id,clean(e))},
+  delExp(gid,id){send('DELETE','/api/groups/'+gid+'/expenses/'+id)},
+  delGroup(g){send('DELETE','/api/groups/'+g.id)}
+};
+function applyState(st){
+  S={v:3,cur:(S&&S.cur)||prefCur(),me:st.me,myName:st.myName,people:st.people,groups:st.groups};
+}
+async function refresh(){
+  if(mode!=='app'||pending)return;
+  try{
+    const st=await api('GET','/api/state');
+    if(pending||mode!=='app')return;
+    paintSync();
+    const j=JSON.stringify(st);if(j===lastJson)return;
+    lastJson=j;applyState(st);render();
+  }catch(e){if(e.status===401)signedOut()}
+}
+function signedOut(){token=null;lsSet(LSTOK,null);S=null;lastJson='';mode='auth';closeSheet();render()}
+function paintSync(){document.querySelectorAll('[data-sync]').forEach(el=>{
+  el.replaceChildren(h('span',{class:'dot'+(online?' ok':'')}),online?'Povezano. Promjene se vide uživo kod svih.':'Nema veze s internetom. Čim se vrati, nastavlja se.')})}
+function commit(){render()}
+setInterval(()=>{if(!document.hidden)refresh()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('online',refresh);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(mode==='app'&&route().k==='me')render()});
+
+
+/* ---------- selectors ---------- */
+const nm=id=>id===S.me?'Ti':((S.people[id]||{}).name||'Neko');
+const grp=id=>S.groups.find(g=>g.id===id);
+const mine=()=>S.groups.filter(g=>g.members.includes(S.me));
+const realGroups=()=>mine().filter(g=>!g.direct);
+function otherOf(g){return g.members.find(m=>m!==S.me)}
+function groupLabel(g){return g.direct?('Sa: '+nm(otherOf(g))):g.name}
+function hue(id){let x=0;for(let i=0;i<id.length;i++)x=(x*31+id.charCodeAt(i))%360;return x}
+function initials(name){const p=String(name||'?').trim().split(/\s+/);return((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase()}
+function avatar(id,cls){return h('div',{class:'av '+(cls||''),style:'--h:'+hue(id)},initials(id===S.me?S.people[S.me].name:nm(id)))}
+function groupAvatar(g){return h('div',{class:'av sq',style:'--h:'+hue(g.id)},initials(g.name))}
+function friendIds(){const s=new Set();mine().forEach(g=>g.members.forEach(m=>{if(m!==S.me)s.add(m)}));return[...s]}
+function addMap(a,b){for(const c in b){a[c]=(a[c]||0)+b[c]}return a}
+function friendBal(pid){const out={};mine().forEach(g=>{if(g.members.includes(pid))addMap(out,pairInGroup(g,S.me,pid))});for(const c in out)if(!out[c])delete out[c];return out}
+function totals(){const owed={},owe={};friendIds().forEach(p=>{const b=friendBal(p);for(const c in b){if(b[c]>0)owed[c]=(owed[c]||0)+b[c];else if(b[c]<0)owe[c]=(owe[c]||0)-b[c]}});return{owed,owe}}
+function money(map){const parts=Object.keys(map).filter(c=>map[c]).map(c=>fmt(map[c],c));return parts.length?parts.join(' + '):null}
+function dayParts(iso){const[y,m,d]=iso.split('-').map(Number);const dt=new Date(y,m-1,d);return[dt.getDate(),dt.toLocaleDateString(undefined,{month:'short'})]}
+function myEffect(e,g){
+  const cur=cOf(e,g);
+  if(e.type==='payment'){
+    if(e.from===S.me)return{t:'poslano',a:fmt(e.amount,cur),c:'mut'};
+    if(e.to===S.me)return{t:'primljeno',a:fmt(e.amount,cur),c:'mut'};
+    return{t:'ne tiče te se',c:'mut'};
+  }
+  const my=e.splits[S.me]||0;
+  if(e.paidBy===S.me){const l=e.amount-my;return l>0?{t:'duguju ti',a:fmt(l,cur),c:'pos'}:{t:'platio/la za sebe',c:'mut'}}
+  if(my>0)return{t:'ti duguješ',a:fmt(my,cur),c:'neg'};
+  return{t:'ne tiče te se',c:'mut'};
+}
+
+/* ---------- routing ---------- */
+function route(){const t=(location.hash||'').slice(1);
+  if(t.indexOf('g-')===0)return{k:'g',id:t.slice(2)};
+  if(t.indexOf('f-')===0)return{k:'f',id:t.slice(2)};
+  return{k:['groups','friends','activity','me'].includes(t)?t:'groups'}}
+function go(t){if(location.hash==='#'+t)render();else location.hash=t}
+
+/* ---------- screens ---------- */
+function topbar(title,o){o=o||{};
+  return h('div',{class:'bar'+(o.back?' sub':'')},
+    o.back?h('button',{class:'ib','aria-label':'Nazad',onclick:()=>go(o.back)},icon('back')):null,
+    h('h1',null,title),o.right||null)}
+// map {cur:cents} -> right-aligned lines
+function balEnd(map,own){
+  const cs=Object.keys(map).filter(c=>map[c]);
+  if(!cs.length)return h('div',{class:'end'},h('div',{class:'l mut'},'poravnato'));
+  return h('div',{class:'end'},cs.map(c=>h('div',{class:'ln'},
+    h('div',{class:'l'},map[c]>0?(own?'potražuješ':'potražuje'):(own?'duguješ':'duguje')),
+    h('div',{class:'a num '+(map[c]>0?'pos':'neg')},fmt(Math.abs(map[c]),c)))));
+}
+function empty(title,text,btn){return h('div',{class:'empty'},h('b',null,title),text,btn||null)}
+
+function screenGroups(){
+  const gs=realGroups(),t=totals();
+  const wrap=h('div');
+  wrap.append(topbar('Grupe',{right:h('button',{class:'btn small primary',onclick:()=>openGroupSheet()},icon('plus'),'Nova grupa')}));
+  const o=money(t.owed),w=money(t.owe);
+  wrap.append(h('div',{class:'card'},h('div',{class:'sum'},
+    h('div',null,h('div',{class:'k'},'Duguju ti'),h('div',{class:'v num '+(o?'pos':'mut')},o||'0')),
+    h('div',null,h('div',{class:'k'},'Ti duguješ'),h('div',{class:'v num '+(w?'neg':'mut')},w||'0')))));
+  const sec=h('div',{class:'section'},h('h2',null,'Tvoje grupe'));
+  if(!gs.length)sec.append(h('div',{class:'card'},empty('Još nema grupa','Napravi grupu za putovanje, stan ili izlazak.',h('button',{class:'btn primary',onclick:()=>openGroupSheet()},'Napravi grupu'))));
+  else{const l=h('div',{class:'card list'});
+    gs.forEach(g=>{
+      l.append(h('button',{class:'item',onclick:()=>go('g-'+g.id)},groupAvatar(g),
+        h('div',{class:'main'},h('div',{class:'t'},g.name),h('div',{class:'s'},g.members.length+' osoba · '+g.cur)),
+        balEnd(netOf(g,S.me),true)))});
+    sec.append(l)}
+  wrap.append(sec);return wrap;
+}
+function screenFriends(){
+  const wrap=h('div');
+  wrap.append(topbar('Prijatelji',{right:h('button',{class:'btn small primary',onclick:openFriendSheet},icon('plus'),'Dodaj')}));
+  const ids=friendIds().sort((a,b)=>{const f=x=>Object.values(friendBal(x)).reduce((s,v)=>s+Math.abs(v),0);return f(b)-f(a)||nm(a).localeCompare(nm(b))});
+  if(!ids.length)wrap.append(h('div',{class:'card'},empty('Još nema prijatelja','Dodaj nekoga s kim dijeliš trošak ili napravi grupu.',h('button',{class:'btn primary',onclick:openFriendSheet},'Dodaj prijatelja'))));
+  else{const l=h('div',{class:'card list'});
+    ids.forEach(p=>{
+      l.append(h('button',{class:'item',onclick:()=>go('f-'+p)},avatar(p),h('div',{class:'main'},h('div',{class:'t'},nm(p))),balEnd(friendBal(p),false)))});
+    wrap.append(l)}
+  return wrap;
+}
+function expenseRow(e,g,onclick,showGroup){
+  const[d,mo]=dayParts(e.date);const fx=myEffect(e,g),cur=cOf(e,g);
+  const pay=e.type==='payment';
+  return h('button',{class:'item'+(pay?' pay':''),onclick},
+    h('div',{class:'dt'},h('b',{class:'num'},d),h('span',null,mo)),
+    h('div',{class:'main'},
+      h('div',{class:'t'},pay?'Uplata: '+nm(e.from)+' → '+nm(e.to):e.desc),
+      h('div',{class:'s'},(pay?fmt(e.amount,cur):'Platac: '+nm(e.paidBy)+' · '+fmt(e.amount,cur))+(showGroup?' · '+groupLabel(g):''))),
+    h('div',{class:'end'},h('div',{class:'l'},fx.t),fx.a?h('div',{class:'a num '+fx.c},fx.a):null));
+}
+function sortedExp(g){return g.expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))}
+function openRow(e,g){return()=>e.type==='payment'?openSettle({groupId:g.id,payment:e}):openExpense({groupId:g.id,lock:true,expense:e})}
+function screenGroup(id){
+  const g=grp(id);if(!g||!g.members.includes(S.me)){go('groups');return h('div')}
+  const wrap=h('div');
+  wrap.append(topbar(g.name,{back:'groups',right:h('button',{class:'ib','aria-label':'Postavke grupe',onclick:()=>openGroupSheet(g)},icon('gear'))}));
+  const my=netOf(g,S.me),cs=Object.keys(my);
+  const hero=h('div',{class:'card hero'});
+  if(!cs.length)hero.append(h('div',{class:'k'},'Stanje'),h('div',{class:'v mut'},'sve poravnato'));
+  else cs.forEach(c=>hero.append(h('div',{class:'k'},my[c]>0?'Duguju ti':'Ti duguješ'),h('div',{class:'v num '+(my[c]>0?'pos':'neg')},fmt(Math.abs(my[c]),c))));
+  hero.append(h('div',{class:'avs',style:'margin-top:14px'},g.members.map(m=>avatar(m,'sm'))));
+  wrap.append(hero);
+  wrap.append(h('div',{class:'row-actions',style:'margin-top:14px'},
+    h('button',{class:'btn primary',onclick:()=>openExpense({groupId:g.id,lock:true})},icon('plus'),'Dodaj trošak'),
+    h('button',{class:'btn',onclick:()=>openSettle({groupId:g.id})},icon('check'),'Poravnaj dug')));
+  wrap.append(h('button',{class:'btn block',style:'margin-top:10px',onclick:()=>openInviteSheet(g)},'Pozovi drugare'));
+  const sug=simplifyAll(g);
+  if(sug.length){const sec=h('div',{class:'section'},h('h2',null,'Predloženo plaćanje'));const l=h('div',{class:'card list'});
+    sug.forEach(s=>l.append(h('div',{class:'item'},avatar(s.from,'sm'),
+      h('div',{class:'main'},h('div',{class:'t'},nm(s.from)+' → '+nm(s.to)),h('div',{class:'s num'},fmt(s.amount,s.cur))),
+      h('button',{class:'btn small',onclick:()=>openSettle({groupId:g.id,from:s.from,to:s.to,amount:s.amount,cur:s.cur})},'Evidentiraj'))));
+    sec.append(l);wrap.append(sec)}
+  const bs=h('div',{class:'section'},h('h2',null,'Stanja'));const bl=h('div',{class:'card list'});
+  g.members.forEach(m=>bl.append(h('div',{class:'item'},avatar(m),
+    h('div',{class:'main'},h('div',{class:'t'},m===S.me?'Ti ('+S.people[S.me].name+')':nm(m))),balEnd(netOf(g,m),false))));
+  bs.append(bl);wrap.append(bs);
+  const es=h('div',{class:'section'},h('h2',null,'Troškovi'));
+  if(!g.expenses.length)es.append(h('div',{class:'card'},empty('Ovdje još nema ničega','Dodaj prvi trošak, a Evenly izračuna ko kome duguje.')));
+  else{const l=h('div',{class:'card list'});sortedExp(g).forEach(e=>l.append(expenseRow(e,g,openRow(e,g))));es.append(l)}
+  wrap.append(es);return wrap;
+}
+function screenFriend(pid){
+  if(!S.people[pid]){go('friends');return h('div')}
+  const wrap=h('div');
+  wrap.append(topbar(nm(pid),{back:'friends'}));
+  const b=friendBal(pid),cs=Object.keys(b);
+  const hero=h('div',{class:'card hero'});
+  if(!cs.length)hero.append(h('div',{class:'k'},'Ti i '+nm(pid)),h('div',{class:'v mut'},'ste poravnati'));
+  else cs.forEach(c=>hero.append(h('div',{class:'k'},b[c]>0?nm(pid)+' ti duguje':'Ti duguješ: '+nm(pid)),h('div',{class:'v num '+(b[c]>0?'pos':'neg')},fmt(Math.abs(b[c]),c))));
+  wrap.append(hero);
+  wrap.append(h('div',{class:'row-actions',style:'margin-top:14px'},
+    h('button',{class:'btn primary',onclick:()=>openExpense({groupId:directGroup(pid).id,lock:true})},icon('plus'),'Dodaj trošak'),
+    h('button',{class:'btn',onclick:()=>openSettle({friend:pid})},icon('check'),'Poravnaj dug')));
+  const shared=mine().filter(g=>g.members.includes(pid));
+  const items=[];
+  shared.forEach(g=>g.expenses.forEach(e=>{
+    const inv=e.type==='payment'?((e.from===S.me&&e.to===pid)||(e.from===pid&&e.to===S.me)):((e.paidBy===S.me&&(e.splits[pid]||0)>0)||(e.paidBy===pid&&(e.splits[S.me]||0)>0));
+    if(inv)items.push({e,g})}));
+  items.sort((a,b)=>b.e.date.localeCompare(a.e.date)||(b.e.created||0)-(a.e.created||0));
+  const gb=[];shared.forEach(g=>{const m=pairInGroup(g,S.me,pid);if(Object.keys(m).length)gb.push({g,m})});
+  if(gb.length){const sec=h('div',{class:'section'},h('h2',null,'Po grupama'));const l=h('div',{class:'card list'});
+    gb.forEach(x=>l.append(h('div',{class:'item'},x.g.direct?avatar(pid,'sm'):groupAvatar(x.g),h('div',{class:'main'},h('div',{class:'t'},groupLabel(x.g))),balEnd(x.m,false))));
+    sec.append(l);wrap.append(sec)}
+  const es=h('div',{class:'section'},h('h2',null,'Historija'));
+  if(!items.length)es.append(h('div',{class:'card'},empty('Još ništa','Ovdje će se pojaviti troškovi koje dijeliš sa: '+nm(pid)+'.')));
+  else{const l=h('div',{class:'card list'});items.forEach(x=>l.append(expenseRow(x.e,x.g,openRow(x.e,x.g),true)));es.append(l)}
+  wrap.append(es);return wrap;
+}
+function screenActivity(){
+  const wrap=h('div');wrap.append(topbar('Aktivnost'));
+  const items=[];mine().forEach(g=>g.expenses.forEach(e=>items.push({e,g})));
+  items.sort((a,b)=>b.e.date.localeCompare(a.e.date)||(b.e.created||0)-(a.e.created||0));
+  if(!items.length)wrap.append(h('div',{class:'card'},empty('Još nema aktivnosti','Ovdje se vide troškovi i uplate iz svih tvojih grupa.')));
+  else{const l=h('div',{class:'card list'});items.slice(0,80).forEach(x=>l.append(expenseRow(x.e,x.g,openRow(x.e,x.g),true)));wrap.append(l)}
+  return wrap;
+}
+function inviteUrl(g){return location.origin+'/join/'+g.invite}
+function openInviteSheet(g){
+  const url=inviteUrl(g);
+  const text='Pridruži se grupi „'+g.name+'“ u aplikaciji Evenly: '+url;
+  const msg=h('p',{class:'hint'});
+  const copy=h('button',{class:'btn',onclick:()=>{
+    const fb=()=>{inp.focus();inp.select();msg.textContent='Označi link i kopiraj ga.'};
+    try{navigator.clipboard.writeText(url).then(()=>{msg.textContent='Link je kopiran.'}).catch(fb)}catch(e){fb()}}},'Kopiraj link');
+  const inp=h('input',{class:'in',id:'inv-url',value:url,readOnly:true,onfocus:e=>e.target.select()});
+  const row=[h('a',{class:'btn primary',href:'https://wa.me/?text='+encodeURIComponent(text),target:'_blank',rel:'noopener'},'Pošalji na WhatsApp'),copy];
+  if(navigator.share)row.push(h('button',{class:'btn',onclick:()=>{navigator.share({title:'Evenly',text,url}).catch(()=>{})}},'Podijeli…'));
+  openSheet('Pozovi drugare',[h('p',{class:'hint'},'Ko otvori ovaj link, napravi nalog (ime i lozinka) i odmah je u grupi „'+g.name+'“. Pošalji ga samo ljudima kojima vjeruješ, jer svako ko ima link može ući u grupu.'),
+    h('div',{class:'fld'},h('label',{for:'inv-url'},'Link za poziv'),inp),h('div',{class:'row-actions'},row),msg]);
+}
+
+function screenMe(){
+  const wrap=h('div');wrap.append(topbar('Račun'));
+  const nameIn=h('input',{class:'in',id:'me-name',value:S.people[S.me].name,autocomplete:'off'});
+  nameIn.addEventListener('change',()=>{const v=nameIn.value.trim();if(v.length>=2){S.people[S.me].name=v;send('PUT','/api/me',{name:v})}else{nameIn.value=S.people[S.me].name}});
+  const curSel=h('select',{class:'in',id:'me-cur'},CURS.map(c=>h('option',{value:c},c)));curSel.value=S.cur;
+  curSel.addEventListener('change',()=>{S.cur=curSel.value;setPrefCur(S.cur)});
+  wrap.append(h('div',{class:'card pad',style:'display:flex;flex-direction:column;gap:14px'},
+    h('div',{class:'fld'},h('label',{for:'me-name'},'Tvoje ime'),nameIn),
+    h('div',{class:'fld'},h('label',{for:'me-cur'},'Valuta za nove grupe'),curSel,h('p',{class:'hint'},'Svaka grupa ima svoju zadanu valutu, a kod svakog troška možeš izabrati drugu.')),
+    h('div',{class:'sync',role:'status','data-sync':1})));
+  const inst=h('div',{class:'card pad',style:'display:flex;flex-direction:column;gap:10px'});
+  const standalone=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone)inst.append(h('p',{class:'hint'},'Aplikacija je već instalirana na ovom uređaju.'));
+  else{
+    if(deferredInstall)inst.append(h('button',{class:'btn primary',onclick:async()=>{deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;render()}},'Instaliraj aplikaciju'));
+    inst.append(h('p',{class:'hint'},'Android (Chrome): meni ⋮, pa „Instaliraj aplikaciju“ ili „Dodaj na početni ekran“.'),
+      h('p',{class:'hint'},'iPhone (Safari): dugme za dijeljenje, pa „Dodaj na početni zaslon“.'));
+  }
+  wrap.append(h('div',{class:'section'},h('h2',null,'Instalacija na telefon'),inst));
+  const out=h('button',{class:'btn block',onclick:async()=>{try{await api('POST','/api/logout')}catch(e){}signedOut()}},'Odjavi se');
+  wrap.append(h('div',{class:'section'},h('div',{class:'card pad'},out)));
+  return wrap;
+}
+
+/* ---------- sign in / join ---------- */
+const A={tab:'register',name:'',pw:'',claim:null,err:'',busy:false};
+function authDone(tok){token=tok;lsSet(LSTOK,tok);history.replaceState(null,'','/');invitePending=null;mode='app';lastJson='';S=null}
+async function afterAuth(){
+  try{const st=await api('GET','/api/state');lastJson=JSON.stringify(st);applyState(st);render()}
+  catch(e){if(e.status===401)signedOut();else{A.err=e.message;mode='auth';render()}}
+}
+function screenAuth(){
+  const inv=invitePending,hasInv=!!inv;
+  if(!hasInv&&A.tab==='register'&&!A.touched)A.tab='login';
+  const err=h('div',{class:'err',hidden:!A.err},A.err);
+  const name=h('input',{class:'in',id:'a-name',value:A.name,autocomplete:'username',autocapitalize:'words',placeholder:'npr. Marko',oninput:e=>{A.name=e.target.value}});
+  const pw=h('input',{class:'in',id:'a-pw',type:'password',value:A.pw,autocomplete:A.tab==='login'?'current-password':'new-password',placeholder:A.tab==='login'?'Lozinka':'Najmanje 6 znakova',oninput:e=>{A.pw=e.target.value}});
+  const submit=async()=>{
+    if(A.busy)return;A.err='';
+    const n=A.name.trim();if(n.length<2){A.err='Upiši ime (bar 2 slova).';return render()}
+    if(A.pw.length<(A.tab==='login'?1:6)){A.err=A.tab==='login'?'Upiši lozinku.':'Lozinka mora imati bar 6 znakova.';return render()}
+    A.busy=true;btn.disabled=true;
+    try{
+      let r;
+      if(A.tab==='login'){
+        r=await api('POST','/api/login',{name:n,password:A.pw});token=r.token;
+        if(hasInv){try{await api('POST','/api/join',{invite:inv.code})}catch(e){toast(e.message)}}
+      }else r=await api('POST','/api/register',{name:n,password:A.pw,invite:hasInv?inv.code:undefined,claim:hasInv?A.claim:undefined});
+      A.pw='';authDone(r.token);A.busy=false;await afterAuth();
+    }catch(e){A.busy=false;A.err=e.message;render()}
+  };
+  const btn=h('button',{class:'btn primary block',onclick:submit},A.tab==='login'?'Prijavi se':'Napravi nalog');
+  [name,pw].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
+  const wrap=h('div',{class:'center'},h('h1',null,'Evenly'));
+  if(hasInv)wrap.append(h('div',{class:'banner'},h('p',null,'Pozvan/a si u grupu „'+inv.group+'“.')));
+  else if(inviteErr)wrap.append(h('div',{class:'err'},inviteErr));
+  wrap.append(h('div',{class:'seg two',role:'group','aria-label':'Prijava ili novi nalog'},
+    h('button',{type:'button','aria-pressed':A.tab==='register',onclick:()=>{A.tab='register';A.touched=true;A.err='';render()}},'Novi nalog'),
+    h('button',{type:'button','aria-pressed':A.tab==='login',onclick:()=>{A.tab='login';A.touched=true;A.err='';render()}},'Prijava')));
+  if(hasInv&&A.tab==='register'&&inv.free.length){
+    wrap.append(h('div',{class:'fld'},h('span',{class:'lbl'},'Jesi li već dodan/a u grupu pod imenom?'),
+      h('div',{class:'chips'},inv.free.map(p=>h('button',{type:'button',class:'chip','aria-pressed':A.claim===p.id,onclick:()=>{A.claim=A.claim===p.id?null:p.id;if(A.claim&&!A.name.trim())A.name=p.name;render()}},p.name)),
+        h('span',{class:'note',style:'align-self:center'},'Ako nisi, ne biraj ništa.'))));
+  }
+  wrap.append(h('div',{class:'fld'},h('label',{for:'a-name'},A.tab==='login'?'Ime':'Tvoje ime (s njim se prijavljuješ)'),name),
+    h('div',{class:'fld'},h('label',{for:'a-pw'},'Lozinka'),pw),err,btn,
+    h('p',{class:'hint'},A.tab==='login'?'Zaboravljena lozinka se trenutno ne može vratiti, pa je dobro zapamti.':'Nema potvrde e-mailom. Ime i lozinka su sve što ti treba.'));
+  return wrap;
+}
+function screenJoin(){
+  const inv=invitePending;
+  const btn=h('button',{class:'btn primary block',onclick:async()=>{
+    btn.disabled=true;
+    try{await api('POST','/api/join',{invite:inv.code});history.replaceState(null,'','/');invitePending=null;mode='app';lastJson='';await afterAuth();go('groups')}
+    catch(e){btn.disabled=false;toast(e.message)}}},'Pridruži se grupi');
+  return h('div',{class:'center'},h('h1',null,'Evenly'),
+    h('div',{class:'banner'},h('p',null,'Pozvan/a si u grupu „'+inv.group+'“.')),btn,
+    h('button',{class:'btn block',onclick:()=>{history.replaceState(null,'','/');invitePending=null;mode='app';render()}},'Ne sada'));
+}
+
+
+/* ---------- shell ---------- */
+let lastKey='';
+function render(){
+  const app=$('#app');
+  if(mode==='boot'){
+    app.replaceChildren(h('div',{class:'center'},h('h1',null,'Evenly'),
+      bootErr?h('p',{class:'neg',role:'alert'},bootErr):h('p',{class:'mut',role:'status'},'Učitavam…'),
+      bootErr?h('button',{class:'btn primary',onclick:boot},'Pokušaj ponovo'):null));return}
+  if(mode==='auth'){app.replaceChildren(screenAuth());return}
+  if(mode==='join'){app.replaceChildren(screenJoin());return}
+  if(!S){return}
+  const r=route(),key=r.k+(r.id||'');const y=key===lastKey?window.scrollY:0;lastKey=key;
+  app.replaceChildren();
+  let v;
+  if(r.k==='g')v=screenGroup(r.id);else if(r.k==='f')v=screenFriend(r.id);
+  else v={groups:screenGroups,friends:screenFriends,activity:screenActivity,me:screenMe}[r.k]();
+  app.append(v);
+  const tabKey=r.k==='g'?'groups':r.k==='f'?'friends':r.k;
+  const mk=(k,label,ic)=>h('button',{class:'tab','aria-current':tabKey===k?'page':null,onclick:()=>go(k)},icon(ic),label);
+  app.append(h('div',{class:'tabs'},h('nav',{'aria-label':'Glavni meni'},mk('groups','Grupe','groups'),mk('friends','Prijatelji','friends'),mk('activity','Aktivnost','activity'),mk('me','Račun','me'))));
+  if(r.k==='groups'||r.k==='friends'||r.k==='activity')app.append(h('button',{class:'fab',onclick:()=>openExpense({})},icon('plus'),'Dodaj trošak'));
+  paintSync();window.scrollTo(0,y);
+}
+window.addEventListener('hashchange',()=>{closeSheet();render()});
+
+
+/* ---------- sheets ---------- */
+function closeSheet(){$('#sheet-root').replaceChildren();document.body.classList.remove('lock')}
+function openSheet(title,body,footer){
+  const root=$('#sheet-root');root.replaceChildren();
+  const panel=h('div',{class:'panel',role:'dialog','aria-modal':'true','aria-label':title},
+    h('header',null,h('h2',null,title),h('button',{class:'ib','aria-label':'Zatvori',onclick:closeSheet},icon('close'))),
+    h('div',{class:'body'},body),footer?h('footer',null,footer):null);
+  const back=h('div',{class:'sheet',onclick:e=>{if(e.target===back)closeSheet()}},panel);
+  root.append(back);document.body.classList.add('lock');return panel;
+}
+window.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function confirmBtn(label,confirmLabel,fn,cls){
+  let arm=false;const b=h('button',{class:'btn '+(cls||'danger'),onclick:()=>{
+    if(!arm){arm=true;b.textContent=confirmLabel;setTimeout(()=>{arm=false;b.textContent=label},4000);return}fn()}},label);return b}
+function selectEl(opts,val,id){const s=h('select',{class:'in',id},opts.map(o=>h('option',{value:o[0]},o[1])));if(val!=null)s.value=val;return s}
+function curOptions(extra){const l=CURS.slice();(extra||[]).forEach(c=>{if(c&&!l.includes(c))l.push(c)});return l.map(c=>[c,c])}
+
+function ensurePerson(name){
+  const n=name.trim();if(!n)return null;
+  for(const id in S.people)if(id!==S.me&&S.people[id].name.toLowerCase()===n.toLowerCase())return id;
+  const id='p'+uid();S.people[id]={name:n,uid:null};store.person(id);return id;
+}
+function directGroup(pid){
+  let g=S.groups.find(x=>x.direct&&x.members.includes(pid)&&x.members.includes(S.me));
+  if(!g){g={id:'d'+uid(),name:'',cur:S.cur,members:[S.me,pid],direct:true,created:Date.now(),expenses:[]};S.groups.push(g);store.group(g)}
+  return g;
+}
+function openFriendSheet(){
+  const inp=h('input',{class:'in',id:'fr-name',placeholder:'Ime',autocomplete:'off'});
+  const err=h('div',{class:'err',hidden:true});
+  const save=()=>{const n=inp.value.trim();if(!n){err.hidden=false;err.textContent='Upiši ime.';return}
+    const id=ensurePerson(n);directGroup(id);commit();closeSheet();go('f-'+id)};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')save()});
+  openSheet('Dodaj prijatelja',[h('div',{class:'fld'},h('label',{for:'fr-name'},'S kim dijeliš troškove?'),inp),err,
+    h('p',{class:'hint'},'Dodaj i ime drugara ovdje, a kad se on prijavi kroz poziv u grupu, izabere ovo ime i vidi vaše troškove.')],
+    [h('button',{class:'btn primary',onclick:save},'Dodaj prijatelja')]);
+  inp.focus();
+}
+function openGroupSheet(g0){
+  const edit=!!g0;const g=edit?grp(g0.id)||g0:null;
+  let members=edit?g.members.filter(m=>m!==S.me):[];
+  const known=Object.keys(S.people).filter(id=>id!==S.me);
+  const name=h('input',{class:'in',id:'g-name',value:edit?g.name:'',placeholder:'Vikend u Mostaru',autocomplete:'off'});
+  const cur=selectEl(curOptions([edit?g.cur:S.cur]),edit?g.cur:S.cur,'g-cur');
+  const chipBox=h('div',{class:'chips'});
+  const err=h('div',{class:'err',hidden:true});
+  const used=id=>edit&&g.expenses.some(e=>e.type==='payment'?(e.from===id||e.to===id):(e.paidBy===id||(e.splits[id]||0)>0));
+  function paintChips(){
+    chipBox.replaceChildren();
+    const ids=[...new Set([...known,...members])].filter(id=>id!==S.me);
+    ids.forEach(id=>{const on=members.includes(id);
+      chipBox.append(h('button',{class:'chip','aria-pressed':on,type:'button',onclick:()=>{
+        if(on&&used(id)){err.hidden=false;err.textContent=nm(id)+' ima troškove u ovoj grupi pa ne može biti uklonjen/a.';return}
+        err.hidden=true;members=on?members.filter(x=>x!==id):[...members,id];paintChips()}},nm(id)))});
+    if(!ids.length)chipBox.append(h('span',{class:'note'},'Još nikoga. Dodaj ljude ispod.'));
+  }
+  paintChips();
+  const newName=h('input',{class:'in',id:'g-new',placeholder:'Dodaj novu osobu',autocomplete:'off'});
+  const addNew=()=>{const id=ensurePerson(newName.value);if(!id)return;if(!known.includes(id))known.push(id);if(!members.includes(id))members.push(id);newName.value='';paintChips()};
+  newName.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addNew()}});
+  const save=()=>{
+    const n=name.value.trim();if(!n){err.hidden=false;err.textContent='Daj grupi naziv.';return}
+    if(newName.value.trim())addNew();
+    const mem=[S.me,...members];let target;
+    if(edit){g.name=n;g.cur=cur.value;g.members=mem;target=g;store.group(g)}
+    else{target={id:'g'+uid(),name:n,cur:cur.value,members:mem,direct:false,created:Date.now(),expenses:[]};S.groups.push(target);store.group(target)}
+    commit();closeSheet();go('g-'+target.id)};
+  const body=[h('div',{class:'fld'},h('label',{for:'g-name'},'Naziv grupe'),name),
+    h('div',{class:'fld'},h('label',{for:'g-cur'},'Zadana valuta grupe'),cur,h('p',{class:'hint'},'Kod svakog troška možeš izabrati drugu valutu.')),
+    h('div',{class:'fld'},h('span',{class:'lbl'},'Ljudi u grupi'),h('p',{class:'hint'},'Ti si uvijek u grupi.'),chipBox,
+      h('div',{class:'addrow'},newName,h('button',{class:'btn',type:'button',onclick:addNew},'Dodaj'))),err];
+  if(edit)body.push(confirmBtn('Obriši grupu','Dodirni ponovo: briše grupu i sve troškove za sve',()=>{
+    store.delGroup(g);S.groups=S.groups.filter(x=>x.id!==g.id);commit();closeSheet();go('groups')}));
+  openSheet(edit?'Postavke grupe':'Nova grupa',body,[h('button',{class:'btn primary',onclick:save},edit?'Sačuvaj izmjene':'Napravi grupu')]);
+  if(!edit)name.focus();
+}
+
+function openExpense(opts){
+  const editing=opts.expense||null;
+  const groups=mine();
+  if(!groups.length){openSheet('Dodaj trošak',[empty('Počni s grupom ili prijateljem','Troškovi se vode unutar grupe ili s prijateljem.',h('div',{class:'row-actions',style:'justify-content:center'},
+    h('button',{class:'btn primary',onclick:()=>{closeSheet();openGroupSheet()}},'Nova grupa'),h('button',{class:'btn',onclick:()=>{closeSheet();openFriendSheet()}},'Dodaj prijatelja')))]);return}
+  const r=route();
+  let gid=opts.groupId||(r.k==='g'?r.id:null);
+  if(!grp(gid)){const first=groups.find(g=>!g.direct)||groups[0];gid=first.id}
+  const G=()=>grp(gid);
+  const f={groupId:gid,desc:'',amount:'',cur:G().cur,paidBy:S.me,date:isoDay(0),note:'',mode:'equal',vals:{}};
+  if(editing){const g=G();Object.assign(f,{desc:editing.desc,cur:cOf(editing,g),amount:toInput(editing.amount,cOf(editing,g)),paidBy:editing.paidBy,date:editing.date,note:editing.note||'',mode:editing.mode||'exact'});
+    f.vals=editing.inputs?clean(editing.inputs):Object.fromEntries(g.members.map(m=>[m,{on:(editing.splits[m]||0)>0,val:editing.splits[m]?toInput(editing.splits[m],f.cur):''}]));
+    if(!editing.inputs)f.mode='exact'}
+  function initVals(){f.vals={};G().members.forEach(m=>f.vals[m]={on:true,val:''});if(f.mode!=='equal')seedMode()}
+  if(!editing)initVals();
+  else G().members.forEach(m=>{if(!f.vals[m])f.vals[m]={on:false,val:''}});
+
+  const err=h('div',{class:'err',hidden:true});
+  const desc=h('input',{class:'in',id:'x-desc',value:f.desc,placeholder:'Za šta je trošak?',autocomplete:'off'});
+  const amt=h('input',{class:'in big',id:'x-amt',value:f.amount,placeholder:'0,00',inputMode:'decimal',autocomplete:'off',style:'min-height:56px'});
+  const curSel=selectEl(curOptions([f.cur]),f.cur,'x-cur');
+  const grpBox=h('div');
+  const paidSel=h('select',{class:'in',id:'x-paid'});
+  const dateIn=h('input',{class:'in',id:'x-date',type:'date',value:f.date});
+  const note=h('input',{class:'in',id:'x-note',value:f.note,placeholder:'Neobavezna napomena',autocomplete:'off'});
+  const splitBox=h('div'),splitNote=h('p',{class:'note'});
+  const labels={};
+
+  function fillPaid(){paidSel.replaceChildren(...G().members.map(m=>h('option',{value:m},nm(m))));if(!G().members.includes(f.paidBy))f.paidBy=S.me;paidSel.value=f.paidBy}
+  function total(){return parseAmt(f.amount,f.cur)}
+  function seedMode(){
+    const g=G(),t=total();const on=g.members.filter(m=>f.vals[m]&&f.vals[m].on!==false);
+    if(f.mode==='exact'){const w={};const ids=on.length?on:g.members;ids.forEach(i=>w[i]=1);const a=t>0?allocate(t,ids,w):{};g.members.forEach(m=>f.vals[m]={on:ids.includes(m),val:a&&a[m]?toInput(a[m],f.cur):''})}
+    else if(f.mode==='percent'){const ids=on.length?on:g.members;const base=Math.floor(10000/ids.length)/100;let first=true;g.members.forEach(m=>{if(ids.includes(m)){let v=base;if(first){v=Math.round((100-base*(ids.length-1))*100)/100;first=false}f.vals[m]={on:true,val:String(v)}}else f.vals[m]={on:false,val:''}})}
+    else if(f.mode==='shares'){g.members.forEach(m=>f.vals[m]={on:on.includes(m)||!on.length,val:(on.includes(m)||!on.length)?'1':'0'})}
+  }
+  function refresh(){
+    const g=G(),t=total();const res=buildSplits(f.mode,t,g.members,f.vals,f.cur);
+    const sp=res.splits||res.partial||{};
+    g.members.forEach(m=>{if(labels[m])labels[m].textContent=sp[m]?fmt(sp[m],f.cur):'—'});
+    splitNote.className='note';
+    if(res.ok){
+      if(f.mode==='equal'){const n=Object.keys(res.splits).length;splitNote.textContent='Dijeli se na: '+n+(n===1?' osobu':' osobe/a')}
+      else if(f.mode==='exact')splitNote.textContent='Iznosi se slažu: '+fmt(t,f.cur);
+      else if(f.mode==='percent')splitNote.textContent='Procenti daju 100%';
+      else splitNote.textContent='Podjela po udjelima';
+    }else{splitNote.textContent=(!(t>0)&&f.amount.trim()==='')?'Upiši iznos da vidiš podjelu.':res.msg;if(t>0)splitNote.className='note bad'}
+  }
+  function paintSplit(){
+    const g=G();splitBox.replaceChildren();Object.keys(labels).forEach(k=>delete labels[k]);
+    const modes=[['equal','Ravnomjerno'],['exact','Tačno'],['percent','Procenat'],['shares','Udjeli']];
+    splitBox.append(h('div',{class:'seg',role:'group','aria-label':'Kako se dijeli'},modes.map(m=>h('button',{type:'button','aria-pressed':f.mode===m[0],onclick:()=>{f.mode=m[0];if(m[0]!=='equal')seedMode();else{g.members.forEach(x=>{f.vals[x]=f.vals[x]||{on:true,val:''}});if(!g.members.some(x=>f.vals[x].on))g.members.forEach(x=>f.vals[x].on=true)}paintSplit()}},m[1]))));
+    const rows=h('div',{style:'margin-top:8px'});
+    g.members.forEach(m=>{
+      const v=f.vals[m];const lab=h('span',{class:'amt num'},'—');labels[m]=lab;
+      let ctl;
+      if(f.mode==='equal'){ctl=h('input',{type:'checkbox',class:'chk',checked:v.on,'aria-label':'Uključi: '+nm(m),onchange:e=>{v.on=e.target.checked;refresh()}})}
+      else{
+        const suffix=f.mode==='percent'?'%':f.mode==='shares'?'×':'';
+        const i=h('input',{class:'in',inputMode:'decimal',value:v.val,placeholder:f.mode==='shares'?'0':'0,00','aria-label':nm(m)+(f.mode==='percent'?' procenat':f.mode==='shares'?' udjeli':' iznos'),oninput:e=>{v.val=e.target.value;v.on=true;refresh()}});
+        ctl=h('div',{style:'display:flex;align-items:center;gap:6px'},i,suffix?h('span',{class:'note'},suffix):null);
+      }
+      rows.append(h('div',{class:'srow'},avatar(m,'sm'),h('div',{class:'nm'},nm(m)),lab,f.mode==='equal'?ctl:ctl));
+    });
+    splitBox.append(rows,splitNote);refresh();
+  }
+  function paintGroup(){
+    grpBox.replaceChildren();
+    if(opts.lock||editing)grpBox.append(h('div',{class:'note'},'U: '+groupLabel(G())));
+    else{const s=selectEl(groups.map(g=>[g.id,groupLabel(g)]),f.groupId,'x-grp');
+      s.addEventListener('change',()=>{gid=s.value;f.groupId=gid;f.cur=G().cur;curSel.replaceChildren(...curOptions([f.cur]).map(o=>h('option',{value:o[0]},o[1])));curSel.value=f.cur;initVals();fillPaid();paintSplit()});
+      grpBox.append(h('div',{class:'fld'},h('label',{for:'x-grp'},'Grupa ili prijatelj'),s))}
+  }
+  amt.addEventListener('input',()=>{f.amount=amt.value;refresh()});
+  curSel.addEventListener('change',()=>{const old=f.cur;f.cur=curSel.value;if(digitsOf(old)!==digitsOf(f.cur)&&f.mode==='exact')seedMode();paintSplit()});
+  desc.addEventListener('input',()=>f.desc=desc.value);
+  dateIn.addEventListener('change',()=>f.date=dateIn.value);
+  note.addEventListener('input',()=>f.note=note.value);
+  paidSel.addEventListener('change',()=>f.paidBy=paidSel.value);
+  fillPaid();paintGroup();paintSplit();
+
+  const save=()=>{
+    const g=G(),t=total();
+    if(!f.desc.trim()){err.hidden=false;err.textContent='Dodaj kratak opis.';desc.focus();return}
+    if(!(t>0)){err.hidden=false;err.textContent='Upiši iznos veći od nule.';amt.focus();return}
+    if(!f.date){err.hidden=false;err.textContent='Izaberi datum.';return}
+    const res=buildSplits(f.mode,t,g.members,f.vals,f.cur);
+    if(!res.ok){err.hidden=false;err.textContent=res.msg;return}
+    const rec={id:editing?editing.id:uid(),type:'expense',desc:f.desc.trim(),amount:t,cur:f.cur,paidBy:f.paidBy,splits:res.splits,date:f.date,note:f.note.trim(),mode:f.mode,inputs:clean(f.vals),created:editing?(editing.created||Date.now()):Date.now()};
+    if(editing){const i=g.expenses.findIndex(x=>x.id===editing.id);if(i>=0)g.expenses[i]=rec;else g.expenses.push(rec)}else g.expenses.push(rec);
+    store.exp(g.id,rec);commit();closeSheet();
+  };
+  const body=[grpBox,h('div',{class:'fld'},h('label',{for:'x-desc'},'Opis'),desc),
+    h('div',{class:'fld'},h('label',{for:'x-amt'},'Iznos i valuta'),h('div',{class:'amtrow'},amt,curSel)),
+    h('div',{class:'two'},h('div',{class:'fld'},h('label',{for:'x-paid'},'Platac'),paidSel),h('div',{class:'fld'},h('label',{for:'x-date'},'Datum'),dateIn)),
+    h('div',{class:'fld'},h('span',{class:'lbl'},'Podjela'),splitBox),
+    h('div',{class:'fld'},h('label',{for:'x-note'},'Napomena'),note),err];
+  if(editing)body.push(confirmBtn('Obriši trošak','Dodirni ponovo da obrišeš',()=>{const g=G();g.expenses=g.expenses.filter(x=>x.id!==editing.id);store.delExp(g.id,editing.id);commit();closeSheet()}));
+  openSheet(editing?'Uredi trošak':'Dodaj trošak',body,[h('button',{class:'btn primary',onclick:save},editing?'Sačuvaj izmjene':'Sačuvaj trošak')]);
+  if(!editing)desc.focus();
+}
+
+function openSettle(opts){
+  const editing=opts.payment||null;
+  let choices=null;
+  const pid=opts.friend||null;
+  if(pid){
+    choices=[];
+    mine().filter(g=>g.members.includes(pid)).forEach(g=>{const m=pairInGroup(g,S.me,pid);Object.keys(m).forEach(c=>choices.push({g,cur:c,v:m[c]}))});
+    if(!choices.length){const g=directGroup(pid);choices=[{g,cur:g.cur,v:0}]}
+  }
+  let gid=opts.groupId||choices[0].g.id;
+  const G=()=>grp(gid);
+  const f={from:S.me,to:null,amount:'',cur:G().cur,date:isoDay(0)};
+  function applyChoice(c){gid=c.g.id;f.cur=c.cur;f.from=c.v>0?pid:S.me;f.to=c.v>0?S.me:pid;f.amount=c.v?toInput(Math.abs(c.v),c.cur):''}
+  function preset(){
+    const g=G();
+    if(editing){f.from=editing.from;f.to=editing.to;f.cur=cOf(editing,g);f.amount=toInput(editing.amount,f.cur);f.date=editing.date;return}
+    if(opts.from&&opts.to){f.from=opts.from;f.to=opts.to;f.cur=opts.cur||g.cur;f.amount=toInput(opts.amount,f.cur);return}
+    if(pid){applyChoice(choices[0]);return}
+    const all=simplifyAll(g);const sug=all.find(s=>s.from===S.me||s.to===S.me)||all[0];
+    if(sug){f.from=sug.from;f.to=sug.to;f.cur=sug.cur;f.amount=toInput(sug.amount,sug.cur)}
+    else{f.from=S.me;f.to=g.members.find(m=>m!==S.me)||S.me;f.cur=g.cur;f.amount=''}
+  }
+  preset();
+  const err=h('div',{class:'err',hidden:true});
+  const grpBox=h('div'),fromSel=h('select',{class:'in',id:'s-from'}),toSel=h('select',{class:'in',id:'s-to'});
+  const amt=h('input',{class:'in big',id:'s-amt',inputMode:'decimal',value:f.amount,placeholder:'0,00',style:'min-height:56px',autocomplete:'off'});
+  const curSel=selectEl(curOptions([f.cur]),f.cur,'s-cur');
+  const dateIn=h('input',{class:'in',id:'s-date',type:'date',value:f.date});
+  function fillSel(){
+    const g=G(),mk=()=>g.members.map(m=>h('option',{value:m},nm(m)));
+    fromSel.replaceChildren(...mk());toSel.replaceChildren(...mk());
+    if(!g.members.includes(f.from))f.from=S.me;if(!g.members.includes(f.to)||f.to===f.from)f.to=g.members.find(m=>m!==f.from);
+    fromSel.value=f.from;toSel.value=f.to;amt.value=f.amount;
+    if(![...curSel.options].some(o=>o.value===f.cur))curSel.append(h('option',{value:f.cur},f.cur));curSel.value=f.cur;
+  }
+  if(choices&&choices.length>1&&!editing){
+    const lab=c=>groupLabel(c.g)+' · '+c.cur+(c.v?(c.v>0?' · duguje ti ':' · ti duguješ ')+fmt(Math.abs(c.v),c.cur):' · poravnato');
+    const s=selectEl(choices.map((c,i)=>[String(i),lab(c)]),'0','s-grp');
+    s.addEventListener('change',()=>{applyChoice(choices[+s.value]);fillSel()});
+    grpBox.append(h('div',{class:'fld'},h('label',{for:'s-grp'},'Poravnavaš u'),s));
+  }
+  fromSel.addEventListener('change',()=>{f.from=fromSel.value;if(f.to===f.from){f.to=G().members.find(m=>m!==f.from);toSel.value=f.to}});
+  toSel.addEventListener('change',()=>{f.to=toSel.value;if(f.to===f.from){f.from=G().members.find(m=>m!==f.to);fromSel.value=f.from}});
+  curSel.addEventListener('change',()=>f.cur=curSel.value);
+  dateIn.addEventListener('change',()=>f.date=dateIn.value);
+  fillSel();
+  const save=()=>{
+    const g=G(),t=parseAmt(amt.value,f.cur);
+    if(!(t>0)){err.hidden=false;err.textContent='Upiši iznos veći od nule.';return}
+    if(f.from===f.to){err.hidden=false;err.textContent='Izaberi dvije različite osobe.';return}
+    const rec={id:editing?editing.id:uid(),type:'payment',from:f.from,to:f.to,amount:t,cur:f.cur,date:f.date||isoDay(0),created:editing?(editing.created||Date.now()):Date.now()};
+    if(editing){const i=g.expenses.findIndex(x=>x.id===editing.id);if(i>=0)g.expenses[i]=rec;else g.expenses.push(rec)}else g.expenses.push(rec);
+    store.exp(g.id,rec);commit();closeSheet();
+  };
+  const body=[grpBox,h('div',{class:'two'},h('div',{class:'fld'},h('label',{for:'s-from'},'Ko je platio'),fromSel),h('div',{class:'fld'},h('label',{for:'s-to'},'Ko je primio'),toSel)),
+    h('div',{class:'fld'},h('label',{for:'s-amt'},'Iznos i valuta'),h('div',{class:'amtrow'},amt,curSel),h('div',{class:'note'},'U: '+groupLabel(G()))),
+    h('div',{class:'fld'},h('label',{for:'s-date'},'Datum'),dateIn),err];
+  if(editing)body.push(confirmBtn('Obriši uplatu','Dodirni ponovo da obrišeš',()=>{const g=G();g.expenses=g.expenses.filter(x=>x.id!==editing.id);store.delExp(g.id,editing.id);commit();closeSheet()}));
+  openSheet(editing?'Uredi uplatu':'Poravnaj dug',body,[h('button',{class:'btn primary',onclick:save},editing?'Sačuvaj izmjene':'Evidentiraj uplatu')]);
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  bootErr='';mode='boot';render();
+  const m=/^\/join\/([A-Za-z0-9_-]+)/.exec(location.pathname);
+  token=lsGet(LSTOK);
+  if(m&&!invitePending){
+    try{invitePending=Object.assign({code:m[1]},await api('GET','/api/invite/'+m[1]))}
+    catch(e){if(e.net){bootErr=e.message;return render()}inviteErr=e.message}
+  }
+  if(!token){mode='auth';return render()}
+  try{
+    const st=await api('GET','/api/state');lastJson=JSON.stringify(st);applyState(st);
+    mode=invitePending?'join':'app';render();
+  }catch(e){
+    if(e.status===401){token=null;lsSet(LSTOK,null);mode='auth';render()}
+    else{bootErr=e.message;mode='boot';render()}
+  }
+}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})});
+boot();
+
+</script>
+</body>
+</html>
