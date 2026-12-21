@@ -428,7 +428,7 @@ function screenFriends(){
   if(!ids.length)wrap.append(h('div',{class:'card'},empty('Još nema prijatelja','Dodaj nekoga s kim dijeliš trošak ili napravi grupu.',h('button',{class:'btn primary',onclick:openFriendSheet},'Dodaj prijatelja'))));
   else{const l=h('div',{class:'card list'});
     ids.forEach(p=>{
-      l.append(h('button',{class:'item',onclick:()=>go('f-'+p)},avatar(p),h('div',{class:'main'},h('div',{class:'t'},nm(p))),balEnd(friendBal(p),false)))});
+      l.append(h('button',{class:'item',onclick:()=>go('f-'+p)},avatar(p),h('div',{class:'main'},h('div',{class:'t'},nm(p)),S.people[p].joined?null:h('div',{class:'s'},'nije povezan/a s nalogom')),balEnd(friendBal(p),false)))});
     wrap.append(l)}
   return wrap;
 }
@@ -466,7 +466,7 @@ function screenGroup(id){
     sec.append(l);wrap.append(sec)}
   const bs=h('div',{class:'section'},h('h2',null,'Stanja'));const bl=h('div',{class:'card list'});
   g.members.forEach(m=>bl.append(h('div',{class:'item'},avatar(m),
-    h('div',{class:'main'},h('div',{class:'t'},m===S.me?'Ti ('+S.people[S.me].name+')':nm(m))),balEnd(netOf(g,m),false))));
+    h('div',{class:'main'},h('div',{class:'t'},m===S.me?'Ti ('+S.people[S.me].name+')':nm(m)),(m===S.me||S.people[m].joined)?null:h('div',{class:'s'},'još nije u aplikaciji')),balEnd(netOf(g,m),false))));
   bs.append(bl);wrap.append(bs);
   const es=h('div',{class:'section'},h('h2',null,'Troškovi'));
   if(!g.expenses.length)es.append(h('div',{class:'card'},empty('Ovdje još nema ničega','Dodaj prvi trošak, a Evenly izračuna ko kome duguje.')));
@@ -477,6 +477,8 @@ function screenFriend(pid){
   if(!S.people[pid]){go('friends');return h('div')}
   const wrap=h('div');
   wrap.append(topbar(nm(pid),{back:'friends'}));
+  if(!S.people[pid].joined){const dg=S.groups.find(x=>x.direct&&x.members.includes(pid)&&x.members.includes(S.me));
+    wrap.append(h('div',{class:'banner'},h('p',null,nm(pid)+' još nije povezan/a s nalogom, pa ne vidi ove troškove.'),dg?h('button',{class:'btn small primary',onclick:()=>openInviteSheet(dg)},'Pozovi'):null))}
   const b=friendBal(pid),cs=Object.keys(b);
   const hero=h('div',{class:'card hero'});
   if(!cs.length)hero.append(h('div',{class:'k'},'Ti i '+nm(pid)),h('div',{class:'v mut'},'ste poravnati'));
@@ -510,8 +512,10 @@ function screenActivity(){
 }
 function inviteUrl(g){return location.origin+'/join/'+g.invite}
 function openInviteSheet(g){
+  if(!g.invite){toast('Sačekaj trenutak pa pokušaj ponovo.');refresh();return}
   const url=inviteUrl(g);
-  const text='Pridruži se grupi „'+g.name+'“ u aplikaciji Evenly: '+url;
+  const other=g.direct?nm(otherOf(g)):'';
+  const text=g.direct?'Povežimo se u aplikaciji Evenly da zajedno dijelimo troškove: '+url:'Pridruži se grupi „'+g.name+'“ u aplikaciji Evenly: '+url;
   const msg=h('p',{class:'hint'});
   const copy=h('button',{class:'btn',onclick:()=>{
     const fb=()=>{inp.focus();inp.select();msg.textContent='Označi link i kopiraj ga.'};
@@ -519,7 +523,7 @@ function openInviteSheet(g){
   const inp=h('input',{class:'in',id:'inv-url',value:url,readOnly:true,onfocus:e=>e.target.select()});
   const row=[h('a',{class:'btn primary',href:'https://wa.me/?text='+encodeURIComponent(text),target:'_blank',rel:'noopener'},'Pošalji na WhatsApp'),copy];
   if(navigator.share)row.push(h('button',{class:'btn',onclick:()=>{navigator.share({title:'Evenly',text,url}).catch(()=>{})}},'Podijeli…'));
-  openSheet('Pozovi drugare',[h('p',{class:'hint'},'Ko otvori ovaj link, napravi nalog (ime i lozinka) i odmah je u grupi „'+g.name+'“. Pošalji ga samo ljudima kojima vjeruješ, jer svako ko ima link može ući u grupu.'),
+  openSheet('Pozovi drugare',[h('p',{class:'hint'},g.direct?'Kad '+other+' otvori link, napravi nalog ili se prijavi i izabere ime „'+other+'“, vaši nalozi se povežu i oboje vidite iste troškove.':'Ko otvori ovaj link, napravi nalog (ime i lozinka) i odmah je u grupi „'+g.name+'“. Pošalji ga samo ljudima kojima vjeruješ, jer svako ko ima link može ući u grupu.'),
     h('div',{class:'fld'},h('label',{for:'inv-url'},'Link za poziv'),inp),h('div',{class:'row-actions'},row),msg]);
 }
 
@@ -548,6 +552,13 @@ function screenMe(){
 }
 
 /* ---------- sign in / join ---------- */
+function invText(inv){return inv.direct?(inv.by||'Neko')+' te poziva da zajedno dijelite troškove.':'Pozvan/a si u grupu „'+inv.group+'“.'}
+function claimChips(inv){
+  if(!inv||!inv.free.length)return null;
+  return h('div',{class:'fld'},h('span',{class:'lbl'},inv.direct?'Dodan/a si kao:':'Jesi li već dodan/a u grupu pod imenom?'),
+    h('div',{class:'chips'},inv.free.map(p=>h('button',{type:'button',class:'chip','aria-pressed':A.claim===p.id,onclick:()=>{A.claim=A.claim===p.id?null:p.id;if(A.claim&&!A.name.trim())A.name=p.name;render()}},p.name)),
+      h('span',{class:'note',style:'align-self:center'},'Ako nisi, ne biraj ništa.')));
+}
 const A={tab:'register',name:'',pw:'',claim:null,err:'',busy:false};
 function authDone(tok){token=tok;lsSet(LSTOK,tok);history.replaceState(null,'','/');invitePending=null;mode='app';lastJson='';S=null}
 async function afterAuth(){
@@ -569,7 +580,7 @@ function screenAuth(){
       let r;
       if(A.tab==='login'){
         r=await api('POST','/api/login',{name:n,password:A.pw});token=r.token;
-        if(hasInv){try{await api('POST','/api/join',{invite:inv.code})}catch(e){toast(e.message)}}
+        if(hasInv){try{await api('POST','/api/join',{invite:inv.code,claim:A.claim||undefined})}catch(e){toast(e.message)}}
       }else r=await api('POST','/api/register',{name:n,password:A.pw,invite:hasInv?inv.code:undefined,claim:hasInv?A.claim:undefined});
       A.pw='';authDone(r.token);A.busy=false;await afterAuth();
     }catch(e){A.busy=false;A.err=e.message;render()}
@@ -577,16 +588,12 @@ function screenAuth(){
   const btn=h('button',{class:'btn primary block',onclick:submit},A.tab==='login'?'Prijavi se':'Napravi nalog');
   [name,pw].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
   const wrap=h('div',{class:'center'},h('h1',null,'Evenly'));
-  if(hasInv)wrap.append(h('div',{class:'banner'},h('p',null,'Pozvan/a si u grupu „'+inv.group+'“.')));
+  if(hasInv)wrap.append(h('div',{class:'banner'},h('p',null,invText(inv))));
   else if(inviteErr)wrap.append(h('div',{class:'err'},inviteErr));
   wrap.append(h('div',{class:'seg two',role:'group','aria-label':'Prijava ili novi nalog'},
     h('button',{type:'button','aria-pressed':A.tab==='register',onclick:()=>{A.tab='register';A.touched=true;A.err='';render()}},'Novi nalog'),
     h('button',{type:'button','aria-pressed':A.tab==='login',onclick:()=>{A.tab='login';A.touched=true;A.err='';render()}},'Prijava')));
-  if(hasInv&&A.tab==='register'&&inv.free.length){
-    wrap.append(h('div',{class:'fld'},h('span',{class:'lbl'},'Jesi li već dodan/a u grupu pod imenom?'),
-      h('div',{class:'chips'},inv.free.map(p=>h('button',{type:'button',class:'chip','aria-pressed':A.claim===p.id,onclick:()=>{A.claim=A.claim===p.id?null:p.id;if(A.claim&&!A.name.trim())A.name=p.name;render()}},p.name)),
-        h('span',{class:'note',style:'align-self:center'},'Ako nisi, ne biraj ništa.'))));
-  }
+  const ch=hasInv?claimChips(inv):null;if(ch)wrap.append(ch);
   wrap.append(h('div',{class:'fld'},h('label',{for:'a-name'},A.tab==='login'?'Ime':'Tvoje ime (s njim se prijavljuješ)'),name),
     h('div',{class:'fld'},h('label',{for:'a-pw'},'Lozinka'),pw),err,btn,
     h('p',{class:'hint'},A.tab==='login'?'Zaboravljena lozinka se trenutno ne može vratiti, pa je dobro zapamti.':'Nema potvrde e-mailom. Ime i lozinka su sve što ti treba.'));
@@ -596,10 +603,10 @@ function screenJoin(){
   const inv=invitePending;
   const btn=h('button',{class:'btn primary block',onclick:async()=>{
     btn.disabled=true;
-    try{await api('POST','/api/join',{invite:inv.code});history.replaceState(null,'','/');invitePending=null;mode='app';lastJson='';await afterAuth();go('groups')}
-    catch(e){btn.disabled=false;toast(e.message)}}},'Pridruži se grupi');
+    try{await api('POST','/api/join',{invite:inv.code,claim:A.claim||undefined});history.replaceState(null,'','/');invitePending=null;mode='app';lastJson='';await afterAuth();go('groups')}
+    catch(e){btn.disabled=false;toast(e.message)}}},inv.direct?'Poveži se':'Pridruži se grupi');
   return h('div',{class:'center'},h('h1',null,'Evenly'),
-    h('div',{class:'banner'},h('p',null,'Pozvan/a si u grupu „'+inv.group+'“.')),btn,
+    h('div',{class:'banner'},h('p',null,invText(inv))),claimChips(inv),btn,
     h('button',{class:'btn block',onclick:()=>{history.replaceState(null,'','/');invitePending=null;mode='app';render()}},'Ne sada'));
 }
 
@@ -664,7 +671,7 @@ function openFriendSheet(){
     const id=ensurePerson(n);directGroup(id);commit();closeSheet();go('f-'+id)};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')save()});
   openSheet('Dodaj prijatelja',[h('div',{class:'fld'},h('label',{for:'fr-name'},'S kim dijeliš troškove?'),inp),err,
-    h('p',{class:'hint'},'Dodaj i ime drugara ovdje, a kad se on prijavi kroz poziv u grupu, izabere ovo ime i vidi vaše troškove.')],
+    h('p',{class:'hint'},'Poslije dodavanja dobiješ dugme „Pozovi“. Kad drugar otvori link i izabere ovo ime, vaši nalozi se povežu i oboje vidite iste troškove.')],
     [h('button',{class:'btn primary',onclick:save},'Dodaj prijatelja')]);
   inp.focus();
 }
@@ -879,9 +886,11 @@ async function boot(){
     try{invitePending=Object.assign({code:m[1]},await api('GET','/api/invite/'+m[1]))}
     catch(e){if(e.net){bootErr=e.message;return render()}inviteErr=e.message}
   }
+  if(invitePending&&invitePending.direct&&invitePending.free.length===1&&!A.claim){A.claim=invitePending.free[0].id;if(!A.name)A.name=invitePending.free[0].name}
   if(!token){mode='auth';return render()}
   try{
     const st=await api('GET','/api/state');lastJson=JSON.stringify(st);applyState(st);
+    if(invitePending&&S.groups.some(g=>g.invite===invitePending.code)){invitePending=null;history.replaceState(null,'','/')}
     mode=invitePending?'join':'app';render();
   }catch(e){
     if(e.status===401){token=null;lsSet(LSTOK,null);mode='auth';render()}
